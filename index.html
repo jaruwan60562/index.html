@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจัดการคะแนน (Bulk Import)</title>
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #f0f7ff; padding: 20px; display: flex; justify-content: center; }
+        .container { max-width: 950px; width: 100%; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #2c3e50; }
+        
+        #login-section { text-align: center; padding: 40px 0; }
+        #main-content { display: none; }
+
+        /* ส่วนวางรายชื่อจาก Excel */
+        .import-section { background: #eef2f7; padding: 20px; border-radius: 12px; margin-bottom: 25px; text-align: center; }
+        textarea { width: 90%; height: 100px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; margin-bottom: 10px; font-family: inherit; }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th { background-color: #3498db; color: white; padding: 12px; }
+        td { padding: 10px; border: 1px solid #ddd; text-align: center; }
+        .score-input { width: 60px; padding: 8px; text-align: center; border: 1px solid #3498db; border-radius: 5px; font-weight: bold; }
+        
+        button { padding: 10px 20px; border-radius: 8px; cursor: pointer; border: none; font-weight: bold; }
+        .btn-add { background-color: #27ae60; color: white; }
+        .btn-delete { background-color: #e74c3c; color: white; padding: 5px 10px; }
+        .btn-logout { background-color: #95a5a6; color: white; margin-top: 20px; }
+
+        .status-pass { color: #27ae60; font-weight: bold; }
+        .status-fail { color: #e74c3c; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="login-section">
+        <h1>🔐 ระบบจัดการคะแนน</h1>
+        <input type="password" id="passwordInput" placeholder="รหัสผ่าน (1234)">
+        <button style="background-color: #3498db; color: white;" onclick="checkLogin()">เข้าสู่ระบบ</button>
+    </div>
+
+    <div id="main-content">
+        <h1>📊 คะแนนเทคโนโลยี ป.5</h1>
+        
+        <div class="import-section">
+            <h3>📋 วางรายชื่อจาก Excel</h3>
+            <textarea id="bulkNames" placeholder="Copy รายชื่อจาก Excel มาวางที่นี่ (หนึ่งชื่อต่อหนึ่งบรรทัด)"></textarea>
+            <br>
+            <button class="btn-add" onclick="importNames()">+ นำเข้ารายชื่อทั้งหมด</button>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ชื่อ-นามสกุล</th>
+                    <th>เกมเรียงลำดับ (10)</th>
+                    <th>อัลกอริทึม (10)</th>
+                    <th>รวม (20)</th>
+                    <th>จัดการ</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+
+        <button class="btn-logout" onclick="logout()">🔒 ออกจากระบบ</button>
+    </div>
+</div>
+
+<script>
+    let students = JSON.parse(localStorage.getItem('techScoresBulk')) || [];
+
+    function checkLogin() {
+        if (document.getElementById("passwordInput").value === "1234") {
+            document.getElementById("login-section").style.display = "none";
+            document.getElementById("main-content").style.display = "block";
+            renderTable();
+        } else { alert("รหัสผ่านไม่ถูกต้อง!"); }
+    }
+
+    function saveToLocal() {
+        localStorage.setItem('techScoresBulk', JSON.stringify(students));
+    }
+
+    // ฟังก์ชันนำเข้าทีละหลายชื่อ
+    function importNames() {
+        const rawNames = document.getElementById("bulkNames").value;
+        if (!rawNames.trim()) return alert("กรุณาวางรายชื่อก่อนครับ");
+
+        // แยกข้อความด้วยการขึ้นบรรทัดใหม่
+        const nameList = rawNames.split('\n');
+        
+        nameList.forEach(name => {
+            const cleanName = name.trim();
+            if (cleanName) {
+                students.push({ name: cleanName, gameScore: 0, algoScore: 0 });
+            }
+        });
+
+        document.getElementById("bulkNames").value = ""; // ล้างช่องวาง
+        saveToLocal();
+        renderTable();
+        alert("นำเข้าข้อมูลเรียบร้อยแล้ว!");
+    }
+
+    function updateScore(index, field, value) {
+        let score = parseInt(value) || 0;
+        if (score > 10) score = 10;
+        if (score < 0) score = 0;
+        students[index][field] = score;
+        saveToLocal();
+        renderTable();
+    }
+
+    function deleteStudent(index) {
+        if (confirm("ลบรายชื่อนี้?")) {
+            students.splice(index, 1);
+            saveToLocal();
+            renderTable();
+        }
+    }
+
+    function logout() {
+        document.getElementById("passwordInput").value = "";
+        document.getElementById("login-section").style.display = "block";
+        document.getElementById("main-content").style.display = "none";
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById("tableBody");
+        tbody.innerHTML = "";
+        students.forEach((s, i) => {
+            const total = s.gameScore + s.algoScore;
+            tbody.innerHTML += `
+                <tr>
+                    <td align="left">${s.name}</td>
+                    <td><input type="number" class="score-input" value="${s.gameScore}" onchange="updateScore(${i}, 'gameScore', this.value)"></td>
+                    <td><input type="number" class="score-input" value="${s.algoScore}" onchange="updateScore(${i}, 'algoScore', this.value)"></td>
+                    <td><span class="${total >= 10 ? 'status-pass' : 'status-fail'}">${total}</span></td>
+                    <td><button class="btn-delete" onclick="deleteStudent(${i})">ลบ</button></td>
+                </tr>`;
+        });
+    }
+</script>
+</body>
+</html>
